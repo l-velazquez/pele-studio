@@ -209,7 +209,9 @@ function mapTags(svg: string, fn: (tag: string) => string): string {
 
 export function resolveSvg(svg: string, { vars }: ResolveOptions): string {
   const env = collectDeclarations(svg)
-  for (const [k, v] of Object.entries(vars)) env.set(k, v)
+  // A `--pele-*` value Pele wrote into the SVG itself (e.g. a palette from the diagram's
+  // front matter) overrides the inherited theme in the browser, so it wins here too.
+  for (const [k, v] of Object.entries(vars)) if (!env.has(k)) env.set(k, v)
   let out = stripDeclarations(svg)
   out = mapTags(out, (tag) => resolveColorMix(substituteVars(tag, env)))
   out = hoistGeometry(out)

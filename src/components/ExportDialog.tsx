@@ -1,3 +1,4 @@
+import { mermaidMarkdown } from '../lib/storage'
 import { cn } from '../lib/cn'
 import { Check, Copy, Download, Loader2, Share } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -18,7 +19,29 @@ import { useIsMobile } from '../lib/media'
 import type { Theme } from '../themes/types'
 import { Button, Modal, SectionLabel, Segmented, Slider } from './ui'
 
-type Format = 'png' | 'svg'
+type Format = 'png' | 'svg' | 'source'
+
+function SourceActions({ source, title }: { source: string; title: string }) {
+  const [status, setStatus] = useState('')
+  const copyMarkdown = async () => {
+    try {
+      await navigator.clipboard.writeText(mermaidMarkdown(source))
+      setStatus('Markdown copied')
+    } catch {
+      setStatus('Clipboard unavailable. Select and copy the Markdown in the preview.')
+    }
+  }
+  return (
+    <section className="grid gap-3">
+      <p className="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">Paste the Mermaid block into Obsidian or another Markdown editor with Mermaid support. Your editor controls the styling.</p>
+      <Button variant="primary" disabled={!source.trim()} onClick={() => downloadBlob(new Blob([source], { type: 'text/plain;charset=utf-8' }), slugify(title) + '.mmd')}>
+        <Download className="size-4" /> Download Mermaid (.mmd)
+      </Button>
+      <Button disabled={!source.trim()} onClick={copyMarkdown}><Copy className="size-4" /> Copy Markdown</Button>
+      <span role="status" className="text-xs">{status}</span>
+    </section>
+  )
+}
 
 function formatBytes(n: number) {
   return n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`
@@ -42,6 +65,7 @@ export function ExportDialog({
   onOptionsChange: (o: ExportOptions) => void
 }) {
   const [format, setFormat] = useState<Format>('png')
+  const isSource = format === 'source'
   const [scale, setScale] = useState(2)
   const [composed, setComposed] = useState<ComposedSvg | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -51,7 +75,7 @@ export function ExportDialog({
   const isMobile = useIsMobile()
 
   useEffect(() => {
-    if (!open) return
+    if (!open || isSource) return
     let cancelled = false
     buildExportSvg(source, theme, options).then(
       (c) => !cancelled && (setComposed(c), setError(null)),
@@ -60,7 +84,7 @@ export function ExportDialog({
     return () => {
       cancelled = true
     }
-  }, [open, source, theme, options])
+  }, [open, source, theme, options, isSource])
 
   const previewUrl = useMemo(() => (composed ? URL.createObjectURL(new Blob([composed.svg], { type: 'image/svg+xml' })) : null), [composed])
   useEffect(() => () => void (previewUrl && URL.revokeObjectURL(previewUrl)), [previewUrl])
@@ -69,7 +93,7 @@ export function ExportDialog({
 
   // iOS only allows navigator.share() shortly after the tap, so the file is built ahead of time.
   useEffect(() => {
-    if (!composed || typeof navigator.canShare !== 'function') return
+    if (format === 'source' || !composed || typeof navigator.canShare !== 'function') return
     let cancelled = false
     const type = format === 'svg' ? 'image/svg+xml' : 'image/png'
     const blob = format === 'svg' ? Promise.resolve(svgBlob(composed)) : rasterize(composed, scale)
@@ -139,10 +163,12 @@ export function ExportDialog({
   )
 
   return (
-    <Modal open={open} onOpenChange={onOpenChange} title="Export diagram" description="Rendered fresh at full quality, independent of the preview zoom." className="w-[min(94vw,860px)]">
+    <Modal open={open} onOpenChange={onOpenChange} title="Export diagram" description="Save an image or reuse the editable Mermaid source." className="w-[min(94vw,860px)]">
       <div className="grid min-h-0 flex-1 grid-cols-1 max-md:overflow-y-auto md:grid-cols-[1fr_280px]">
         <div className="flex h-[34dvh] items-center justify-center bg-zinc-50 dark:bg-zinc-950 p-4 md:h-auto md:min-h-[280px] md:rounded-bl-2xl md:p-6">
-          {previewUrl ? (
+          {isSource ? (
+            <textarea aria-label="Mermaid Markdown" readOnly onFocus={e => e.target.select()} value={mermaidMarkdown(source)} className="h-full min-h-48 w-full min-w-0 resize-none rounded-lg bg-slate-950 p-4 font-mono text-sm leading-relaxed text-slate-100" />
+          ) : previewUrl ? (
             <img
               src={previewUrl}
               alt="Export preview"
@@ -165,10 +191,12 @@ export function ExportDialog({
               options={[
                 { value: 'png', label: 'PNG' },
                 { value: 'svg', label: 'SVG' },
+                { value: 'source', label: 'Source' },
               ]}
             />
           </section>
 
+          {isSource ? <SourceActions source={source} title={title} /> : <>
           {format === 'png' && (
             <section>
               <SectionLabel>Resolution</SectionLabel>
@@ -241,6 +269,7 @@ export function ExportDialog({
             </div>
             {!shareFirst && shareButton}
           </div>
+          </>}
         </div>
       </div>
     </Modal>

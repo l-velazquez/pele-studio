@@ -1,4 +1,5 @@
 import { useMemo, type CSSProperties } from 'react'
+import type { RenderOptions } from 'pele'
 import { renderDiagram } from '../lib/pele'
 import { TEMPLATES, type Template } from '../templates'
 import { Modal } from './ui'
@@ -8,6 +9,7 @@ export function TemplateGallery({
   onOpenChange,
   onPick,
   vars,
+  config,
   fontStack,
   background,
 }: {
@@ -15,12 +17,13 @@ export function TemplateGallery({
   onOpenChange: (o: boolean) => void
   onPick: (t: Template) => void
   vars: Record<string, string>
+  config: RenderOptions['config']
   fontStack: string
   background: string
 }) {
   const thumbs = useMemo(
-    () => (open ? TEMPLATES.map((t) => ({ t, out: renderDiagram(t.source, { fontFamily: fontStack, idPrefix: `t-${t.id}` }) })) : []),
-    [open, fontStack],
+    () => (open ? TEMPLATES.map((t) => ({ t, out: renderDiagram(t.source, { fontFamily: fontStack, idPrefix: `t-${t.id}`, config }) })) : []),
+    [open, fontStack, config],
   )
 
   return (

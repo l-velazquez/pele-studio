@@ -1,6 +1,6 @@
 import { forgetTextWidths } from 'pele'
 import { ensureFontLoaded, fontDataUrl, getFont, MONO_STACK } from '../themes/fonts'
-import { themeToVars, type Theme } from '../themes/types'
+import { themeToConfig, themeToVars, type Theme } from '../themes/types'
 import { renderDiagram, renderKeepingSize } from './pele'
 import { resolveSvg } from './resolve-svg'
 
@@ -86,7 +86,7 @@ export async function buildExportSvg(source: string, theme: Theme, opts: ExportO
   await ensureFontLoaded(font)
   forgetTextWidths()
   const render = theme.keepSize ? renderKeepingSize : renderDiagram
-  const outcome = render(source, { fontFamily: font.stack, fontFamilyMono: MONO_STACK, fontSize: theme.fontSize })
+  const outcome = render(source, { fontFamily: font.stack, fontFamilyMono: MONO_STACK, fontSize: theme.fontSize, config: themeToConfig(theme) })
   if (!outcome.ok) throw new Error(outcome.error.message)
 
   const vars = themeToVars(theme, font.stack, MONO_STACK)

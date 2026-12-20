@@ -59,3 +59,19 @@ export function scaleSvg(svg: string, scale: number): { svg: string; width: numb
   const end = svg.lastIndexOf('</svg>')
   return { svg: `${root}<g transform="scale(${scale})">${svg.slice(open[0].length, end)}</g></svg>`, width, height }
 }
+
+export function errorHint(source: string, error: DiagramError): string {
+  if (/^\s*`{3,}mermaid/i.test(source)) return 'Remove the Markdown fences and keep just the Mermaid code.'
+  if (error.code === 'unsupported-diagram') return 'Start with a diagram type such as flowchart LR, sequenceDiagram or pie.'
+  if (error.code === 'limit') return 'Split this diagram into smaller diagrams.'
+  const lines = source.split('\n')
+  const line = lines[Math.max(0, error.line - 1)] ?? ''
+  if ((line.match(/"/g) ?? []).length % 2) return 'Check for a missing closing quote around the label.'
+  if (/^\s*pie\b/im.test(source)) return 'Use a quoted label and a number on each row, like "Books": 12.'
+  if (/^\s*sequenceDiagram\b/im.test(source)) return 'Check the arrow and message separator, as in Alice->>Bob: Hello.'
+  if (/^\s*(flowchart|graph)\b/im.test(source)) {
+    if (line.includes('[') && !line.includes(']')) return 'Close the node label with ] as in A[Start].'
+    return 'Check brackets and arrows near the error. Try A["Start"] --> B["End"].'
+  }
+  return 'Check the highlighted line and the line above for missing punctuation.'
+}
