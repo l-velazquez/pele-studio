@@ -1,3 +1,6 @@
+import type { RenderOptions } from 'pele'
+import { parseColor } from '../lib/resolve-svg'
+
 export type ColorKey =
   | 'bg'
   | 'fg'
@@ -56,8 +59,44 @@ export function themeToVars(theme: Theme, fontStack: string, monoStack: string):
   const vars: Record<string, string> = {}
   for (const key of Object.keys(VAR_NAMES) as ColorKey[]) vars[VAR_NAMES[key]] = theme.colors[key]
   theme.series.forEach((c, i) => (vars[`--pele-series-${i + 1}`] = c))
+  Object.assign(vars, inkVars(theme.colors))
   vars['--pele-font'] = fontStack
   vars['--pele-font-mono'] = monoStack
   vars['--pele-radius'] = `${theme.radius}px`
   return vars
+}
+
+function luminance(color: string): number | null {
+  const rgb = parseColor(color)
+  if (!rgb) return null
+  const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+  const [r, g, b] = rgb.map((v) => linear(v / 255))
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/**
+ * Pele (1.12+) writes labels on colored fills with `--pele-fg-on-light` or `--pele-fg-on-dark`,
+ * choosing by the fill's luminance against its defaults (#1f1f1f and #fff). Use the theme's own
+ * text or background color for each side when it is at least about as dark or light as that
+ * default, so labels match the theme without losing contrast.
+ */
+export function inkVars(colors: Pick<ThemeColors, 'fg' | 'bg'>): Record<string, string> {
+  const shades = [colors.fg, colors.bg]
+    .map((color) => ({ color, l: luminance(color) }))
+    .filter((s): s is { color: string; l: number } => s.l !== null)
+    .sort((a, b) => a.l - b.l)
+  const vars: Record<string, string> = {}
+  const darkest = shades[0]
+  const lightest = shades[shades.length - 1]
+  if (darkest && darkest.l <= 0.02) vars['--pele-fg-on-light'] = darkest.color
+  if (lightest && lightest.l >= 0.8) vars['--pele-fg-on-dark'] = lightest.color
+  return vars
+}
+
+/**
+ * Hands the theme's chart colors to Pele as diagram config so it can pick readable label
+ * colors for each pie slice. A diagram's own front-matter palette still takes precedence.
+ */
+export function themeToConfig({ series }: Pick<Theme, 'series'>): RenderOptions['config'] {
+  return { themeVariables: Object.fromEntries(series.map((color, i) => [`pie${i + 1}`, color])) }
 }

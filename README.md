@@ -14,6 +14,9 @@ Create diagrams and export it.
 - **Live editor**: CodeMirror with Mermaid highlighting. Errors are underlined in place while the last valid diagram stays on screen.
 - **Preview**: pan by dragging or scrolling, zoom with ⌘/Ctrl + scroll or `+`/`-`, fit with `Shift+1` or a double-click.
 - **Design studio**: 12 curated themes, a "Surprise me" palette generator, per-role color pickers, eight chart-series colors, bundled fonts, and corner radius.
+- **My themes** saves named designs in this browser. Export a saved theme as JSON to import it on another device.
+- **Export → Source** downloads the current Mermaid text as a .mmd file or copies a fenced Markdown block for Obsidian. Studio styling stays separate from the source.
+- **Error recovery** opens the editor at the reported line and column and suggests what to check.
 - **Export**: PNG at 1–4× or SVG, with theme, transparent, or custom background, adjustable padding, and copy to clipboard.
 - **Templates, import, autosave**: 12 starter diagrams, `.mmd`/`.md` import (button, ⌘O, or drag and drop), and IndexedDB autosave.
 

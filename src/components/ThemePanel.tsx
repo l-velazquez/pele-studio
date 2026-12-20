@@ -1,4 +1,6 @@
+import { ThemeLibrary } from './ThemeLibrary'
 import { cn } from '../lib/cn'
+import type { Slice } from '../lib/pie'
 import { Check, RotateCcw, Shuffle } from 'lucide-react'
 import { Select } from 'radix-ui'
 import { FONT_CATEGORIES, FONTS, getFont } from '../themes/fonts'
@@ -7,7 +9,7 @@ import { randomTheme } from '../themes/random'
 import { COLOR_LABELS, DEFAULT_FONT_SIZE, FONT_SIZE_RANGE, type ColorKey, type Theme } from '../themes/types'
 import { Button, PxField, SectionLabel, Slider, Tip, Toggle } from './ui'
 
-function PresetCard({ preset, active, onSelect }: { preset: Theme; active: boolean; onSelect: () => void }) {
+function PresetCard({ preset, active, onSelect, slices }: { slices: Slice[]; preset: Theme; active: boolean; onSelect: () => void }) {
   const c = preset.colors
   return (
     <button
@@ -15,33 +17,19 @@ function PresetCard({ preset, active, onSelect }: { preset: Theme; active: boole
       onClick={onSelect}
       aria-pressed={active}
       className={cn(
-        'group relative overflow-hidden rounded-xl text-left ring-1 transition-all',
-        active ? 'ring-2 ring-zinc-900 dark:ring-zinc-100' : 'ring-zinc-200 dark:ring-zinc-800 hover:ring-zinc-400 dark:hover:ring-zinc-600',
+        'relative rounded-lg p-2 text-left ring-1 transition-colors focus-visible:outline-2 focus-visible:outline-violet-500',
+        active ? 'ring-2 ring-violet-500 bg-violet-50 dark:bg-violet-950' : 'ring-zinc-200 dark:ring-zinc-700 hover:ring-violet-400',
       )}
     >
-      <div className="relative h-14 p-2" style={{ background: c.bg }}>
-        <svg viewBox="0 0 100 40" className="h-full w-full" aria-hidden>
-          <line x1="30" y1="14" x2="58" y2="14" stroke={c.line} strokeWidth="1.5" />
-          <line x1="20" y1="20" x2="20" y2="28" stroke={c.line} strokeWidth="1.5" />
-          <rect x="4" y="6" width="26" height="15" rx={Math.min(preset.radius / 2, 6)} fill={c.surface} stroke={c.border} />
-          <rect x="58" y="6" width="26" height="15" rx={Math.min(preset.radius / 2, 6)} fill={c.surface} stroke={c.accent} strokeWidth="1.5" />
-          <rect x="8" y="28" width="26" height="10" rx={Math.min(preset.radius / 2, 5)} fill={c.surfaceAlt} stroke={c.border} />
-          {preset.series.slice(0, 4).map((s, i) => (
-            <rect key={i} x={50 + i * 11} y={29} width="9" height="9" rx="2" fill={s} />
-          ))}
-        </svg>
-        {active && (
-          <span className="absolute top-1.5 right-1.5 grid size-4 place-items-center rounded-full bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900">
-            <Check className="size-2.5" strokeWidth={3} />
-          </span>
-        )}
-      </div>
-      <div className="flex items-center justify-between border-t border-zinc-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 py-1.5">
-        <span className="text-xs font-medium text-zinc-800 dark:text-zinc-200">{preset.name}</span>
-        <span className="text-[10px] text-zinc-400 dark:text-zinc-500" style={{ fontFamily: getFont(preset.font).stack }}>
-          Aa
-        </span>
-      </div>
+      <span className="mb-2 flex h-5 overflow-hidden rounded ring-1 ring-zinc-500/15">
+        {(slices.length ? slices.map(s => preset.series[s.index]) : [c.bg, c.surfaceAlt, c.border, c.accent, c.fg]).map((color, i) => (
+          <span key={i} className="flex-1" style={{ backgroundColor: color }} />
+        ))}
+      </span>
+      <span className="flex items-center justify-between text-xs font-medium">
+        {preset.name}
+        {active && <Check className="size-3.5 text-violet-500" strokeWidth={3} />}
+      </span>
     </button>
   )
 }
@@ -66,7 +54,7 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
   )
 }
 
-export function ThemePanel({ theme, onChange }: { theme: Theme; onChange: (t: Theme) => void }) {
+export function ThemePanel({ theme, onChange, slices }: { slices: Slice[]; theme: Theme; onChange: (t: Theme) => void }) {
   const base = PRESETS.find((p) => p.id === theme.id)
   const modified = base ? JSON.stringify(base) !== JSON.stringify(theme) : false
 
@@ -76,7 +64,23 @@ export function ThemePanel({ theme, onChange }: { theme: Theme; onChange: (t: Th
   const setSeries = (i: number, value: string) => onChange({ ...theme, series: theme.series.map((c, j) => (j === i ? value : c)) })
 
   return (
-    <div className="flex flex-col gap-6 p-4">
+    <div className="inspector flex flex-col gap-5 p-5">
+      <ThemeLibrary theme={theme} onChange={onChange} />
+      {slices.length > 0 && (
+        <section>
+          <SectionLabel>Slice colors</SectionLabel>
+          {slices.map(({ name, index, color }, i) => color && color.toLowerCase() !== theme.series[index]?.toLowerCase() ? (
+            <div key={i} className="flex items-center gap-2 px-1 py-1 text-xs">
+              <span className="size-6 shrink-0 rounded-md ring-1 ring-zinc-500/20" style={{ backgroundColor: color }} />
+              <span className="min-w-0 flex-1 truncate">{name}</span>
+              <span className="text-zinc-500 dark:text-zinc-400">Edit pie{index + 1} in Code</span>
+            </div>
+          ) : (
+            <ColorField key={i} label={name} value={theme.series[index]} onChange={value => setSeries(index, value)} />
+          ))}
+          {slices.length > theme.series.length && <p className="mt-2 text-xs">Colors repeat after eight slices. Slices sharing a series change together.</p>}
+        </section>
+      )}
       <section>
         <SectionLabel>Typography</SectionLabel>
         <Select.Root value={theme.font} onValueChange={(font) => onChange({ ...theme, font })}>
@@ -136,9 +140,9 @@ export function ThemePanel({ theme, onChange }: { theme: Theme; onChange: (t: Th
         >
           Theme
         </SectionLabel>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-3">
           {PRESETS.map((p) => (
-            <PresetCard key={p.id} preset={p} active={theme.id === p.id} onSelect={() => pickTheme(p)} />
+            <PresetCard slices={slices} key={p.id} preset={p} active={theme.id === p.id} onSelect={() => pickTheme(p)} />
           ))}
         </div>
       </section>
@@ -162,7 +166,7 @@ export function ThemePanel({ theme, onChange }: { theme: Theme; onChange: (t: Th
         </div>
       </section>
 
-      <section>
+      {!slices.length && <section>
         <SectionLabel>Chart series</SectionLabel>
         <div className="grid grid-cols-8 gap-1.5">
           {theme.series.map((c, i) => (
@@ -173,7 +177,7 @@ export function ThemePanel({ theme, onChange }: { theme: Theme; onChange: (t: Th
             </Tip>
           ))}
         </div>
-      </section>
+      </section>}
 
       <section>
         <SectionLabel action={<span className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">{theme.radius}px</span>}>Corner radius</SectionLabel>

@@ -5,7 +5,7 @@ import { Compartment, EditorState } from '@codemirror/state'
 import { EditorView, drawSelection, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, placeholder } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
 import { mermaid } from 'codemirror-lang-mermaid'
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useImperativeHandle, type Ref } from 'react'
 import { mermaidFallback, usesGrammar } from '../lib/mermaid-highlight'
 import type { DiagramError } from '../lib/pele'
 
@@ -45,13 +45,26 @@ const theme = EditorView.theme({
   '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--cm-caret)' },
 })
 
-export function DiagramEditor({ value, onChange, error }: { value: string; onChange: (v: string) => void; error: DiagramError | null }) {
+export interface EditorHandle { jumpTo(error: DiagramError): void }
+
+export function DiagramEditor({ value, onChange, error, ref }: { ref?: Ref<EditorHandle>; value: string; onChange: (v: string) => void; error: DiagramError | null }) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
+  useImperativeHandle(ref, () => ({
+    jumpTo(target) {
+      const editor = view.current
+      if (!editor) return
+      const doc = editor.state.doc
+      const line = doc.line(Math.min(Math.max(target.line, 1), doc.lines))
+      const anchor = Math.min(line.to, line.from + Math.max(0, target.column - 1))
+      editor.dispatch({ selection: { anchor }, effects: EditorView.scrollIntoView(anchor, { y: 'center' }) })
+      editor.focus()
+    },
+  }), [])
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const v = new EditorView({
       parent: host.current!,
       state: EditorState.create({

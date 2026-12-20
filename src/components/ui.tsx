@@ -19,7 +19,7 @@ export function Button({
       className={cn(
         'inline-flex items-center justify-center gap-1.5 rounded-lg font-medium whitespace-nowrap transition-colors select-none',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 disabled:pointer-events-none disabled:opacity-50',
-        variant === 'primary' && 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-sm hover:bg-zinc-700 dark:hover:bg-zinc-300',
+        variant === 'primary' && 'bg-violet-600 text-white shadow-sm hover:bg-violet-700',
         variant === 'secondary' && 'border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 shadow-xs hover:bg-zinc-50 dark:hover:bg-zinc-800',
         variant === 'ghost' && 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100',
         size === 'sm' && 'h-7 px-2.5 text-xs',
@@ -241,7 +241,7 @@ export function Segmented<V extends string>({
 export function SectionLabel({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-2 flex items-center justify-between">
-      <h3 className="text-[11px] font-semibold tracking-wider text-zinc-500 dark:text-zinc-400 uppercase">{children}</h3>
+      <h3 className="text-[13px] font-semibold text-zinc-800 dark:text-zinc-200">{children}</h3>
       {action}
     </div>
   )

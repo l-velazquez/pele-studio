@@ -24,6 +24,8 @@ export interface PreviewDiagram {
 export function DiagramPreview({
   diagram,
   error,
+  hint,
+  onJump,
   vars,
   padding,
   background,
@@ -33,6 +35,8 @@ export function DiagramPreview({
 }: {
   diagram: PreviewDiagram | null
   error: DiagramError | null
+  hint?: string
+  onJump?: () => void
   vars: Record<string, string>
   padding: number
   /** null renders a transparency checkerboard. */
@@ -60,7 +64,8 @@ export function DiagramPreview({
     const { left, width, height } = el.getBoundingClientRect()
     anchorLeft.current = left
     const margin = Math.min(compact ? 16 : 48, width * 0.06)
-    const scale = clamp(Math.min((width - margin * 2) / boardW, (height - margin * 2) / boardH, 1.5))
+    const verticalMargin = compact ? margin : Math.min(68, height * 0.25)
+    const scale = clamp(Math.min((width - margin * 2) / boardW, (height - verticalMargin * 2) / boardH, 1.5))
     setView({ scale, x: (width - boardW * scale) / 2, y: (height - boardH * scale) / 2 })
   }, [boardW, boardH, compact])
 
@@ -206,11 +211,12 @@ export function DiagramPreview({
         >
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-500 dark:text-red-400" />
           <div className="min-w-0">
-            <p className="font-medium text-zinc-900 dark:text-zinc-100">
-              {error.line > 0 ? `Line ${error.line}: ` : ''}
+            <button onClick={onJump} className="text-left font-medium text-zinc-900 dark:text-zinc-100 hover:underline">
+              <span className="text-violet-600 dark:text-violet-400">{error.line ? 'Go to line ' + error.line : 'Open code'} → </span>
               {error.code === 'unsupported-diagram' ? 'Unknown diagram type' : 'Syntax error'}
               {diagram && <span className="font-normal text-zinc-500 dark:text-zinc-400"> · showing last valid diagram</span>}
-            </p>
+            </button>
+            <p className="mt-1">{hint}</p>
             <pre className="mt-1 max-h-24 overflow-auto font-mono text-xs whitespace-pre-wrap text-zinc-600 dark:text-zinc-400">{error.message}</pre>
           </div>
         </div>
@@ -219,7 +225,7 @@ export function DiagramPreview({
       <div
         className={cn(
           'absolute flex items-center gap-0.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-900/95 p-1 shadow-sm backdrop-blur',
-          compact ? 'top-2 right-2' : 'top-3 right-3',
+          compact ? 'top-2 right-2' : error ? 'top-3 right-3' : 'bottom-5 left-1/2 -translate-x-1/2',
         )}
       >
         <Tip label="Zoom out (−)">
