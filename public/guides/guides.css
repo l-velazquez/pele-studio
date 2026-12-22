@@ -132,6 +132,10 @@ kbd { font-size: 0.75em; color: var(--text); border: 1px solid var(--border); bo
 .workflow li > span:last-child { color: var(--muted); font-size: 0.8125rem; line-height: 1.5; }
 
 .about-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3rem; padding: 3.5rem 0; }
+.share-feature { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 3rem; align-items: center; padding-bottom: 3.5rem; }
+.film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.film video:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.film figcaption { margin-top: 0.625rem; color: var(--muted); font-size: 0.8125rem; line-height: 1.5; }
 .note { padding: 1.5rem 1.75rem; }
 .note p { max-width: 44rem; }
 .project-note { max-width: 44rem; padding-top: 3.5rem; }
@@ -178,7 +182,7 @@ kbd { font-size: 0.75em; color: var(--text); border: 1px solid var(--border); bo
 
 @media (max-width: 900px) {
   .guide-layout { grid-template-columns: 10rem minmax(0, 1fr); gap: 2rem; }
-  .about-grid { gap: 2rem; }
+  .about-grid, .share-feature { gap: 2rem; }
 }
 
 @media (max-width: 700px) {
@@ -190,6 +194,7 @@ kbd { font-size: 0.75em; color: var(--text); border: 1px solid var(--border); bo
   .workflow li:nth-child(3) { border-left: 0; }
   .workflow li:nth-child(n + 3) { border-top: 1px solid var(--border); }
   .about-grid { grid-template-columns: 1fr; gap: 2.5rem; padding: 2.5rem 0; }
+  .share-feature { grid-template-columns: 1fr; gap: 1.5rem; padding-bottom: 2.5rem; }
   .note { padding: 1.25rem; }
   .project-note { padding-top: 2.5rem; }
   .guide-layout { grid-template-columns: 1fr; gap: 1.5rem; padding-top: 1.5rem; }
@@ -212,10 +217,10 @@ kbd { font-size: 0.75em; color: var(--text); border: 1px solid var(--border); bo
 
 @media print {
   :root, :root.dark { color-scheme: light; --page: #fff; --surface: #fff; --soft: #fff; --hover: #f4f4f5; --text: #18181b; --text-2: #27272a; --muted: #52525b; --border: #d4d4d8; --logo: #3e1715; }
-  .site-header, .site-footer, .skip-link, .actions, .contents, .closing .button { display: none; }
+  .site-header, .site-footer, .skip-link, .actions, .contents, .film, .closing .button { display: none; }
   .page-shell { max-width: none; padding: 0; }
   .hero { padding: 0 0 2rem; }
-  .guide-layout { display: block; }
+  .guide-layout, .share-feature { display: block; }
   .article-body { max-width: none; }
   .code-example pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   .note, .code-example { break-inside: avoid; }

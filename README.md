@@ -9,6 +9,10 @@ Create diagrams and export it.
 
 **Try it at [pele-studio.cc](https://pele-studio.cc).**
 
+See how share links work, in 78 seconds:
+
+https://github.com/user-attachments/assets/3c9e2adb-a0e2-4396-b4ed-a91c9fd51bdd
+
 **Write → Preview → Customize → Export**
 
 - **Live editor**: CodeMirror with Mermaid highlighting. Errors are underlined in place while the last valid diagram stays on screen.
