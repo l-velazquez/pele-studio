@@ -25,6 +25,21 @@ export function renderDiagram(source: string, options: RenderOptions = {}): Rend
   }
 }
 
+/** Other sites that rendering this diagram would load images from. */
+export function externalImageHosts(source: string): string[] {
+  const outcome = renderDiagram(source)
+  if (!outcome.ok) return []
+  const hosts = [...outcome.result.svg.matchAll(/<image\b[^>]*?\shref="([^"]*)"/g)].flatMap(([, href]) => {
+    try {
+      const url = new URL(href.replaceAll('&amp;', '&'), window.location.href)
+      return url.origin === window.location.origin ? [] : [url.host]
+    } catch {
+      return []
+    }
+  })
+  return [...new Set(hosts)]
+}
+
 /** Pele's base text size when `fontSize` is not given. */
 export const PELE_FONT_SIZE = 16
 

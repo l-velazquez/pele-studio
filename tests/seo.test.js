@@ -8,6 +8,7 @@ const pages = [
   { path: '/', file: 'index.html', hasStaticContent: false },
   { path: '/about/', file: 'public/about/index.html', hasStaticContent: true },
   { path: '/guides/mermaid-to-png/', file: 'public/guides/mermaid-to-png/index.html', hasStaticContent: true },
+  { path: '/privacy/', file: 'public/privacy/index.html', hasStaticContent: true },
 ]
 const html = (file) => new JSDOM(readFileSync(resolve(file), 'utf8')).window.document
 

@@ -1,10 +1,10 @@
-import { BookOpen, Check, ExternalLink, FileUp, LayoutTemplate, MoreVertical } from 'lucide-react'
+import { BookOpen, Check, ExternalLink, FileUp, LayoutTemplate, Link, MoreVertical, ShieldCheck } from 'lucide-react'
 import { DropdownMenu as DM } from 'radix-ui'
 import { APPEARANCES, type Appearance } from '../lib/appearance'
 import { Button } from './ui'
 
 const itemClass =
-  'flex cursor-default items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-zinc-700 dark:text-zinc-300 outline-none data-highlighted:bg-zinc-100 dark:data-highlighted:bg-zinc-800'
+  'flex cursor-default items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-zinc-700 dark:text-zinc-300 outline-none data-disabled:opacity-50 data-highlighted:bg-zinc-100 dark:data-highlighted:bg-zinc-800'
 
 /** Collects the header actions that don't fit on a phone into one overflow menu. */
 export function MobileMenu({
@@ -12,12 +12,15 @@ export function MobileMenu({
   onAppearanceChange,
   onTemplates,
   onImport,
+  onShare,
   repoUrl,
 }: {
   appearance: Appearance
   onAppearanceChange: (a: Appearance) => void
   onTemplates: () => void
   onImport: () => void
+  /** Absent when there is nothing to share. */
+  onShare?: () => void
   repoUrl: string
 }) {
   return (
@@ -29,6 +32,9 @@ export function MobileMenu({
       </DM.Trigger>
       <DM.Portal>
         <DM.Content align="end" sideOffset={6} collisionPadding={8} className="z-50 min-w-52 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-1 shadow-xl">
+          <DM.Item className={itemClass} onSelect={onShare} disabled={!onShare}>
+            <Link className="size-4 text-zinc-500 dark:text-zinc-400" /> Share link
+          </DM.Item>
           <DM.Item className={itemClass} onSelect={onTemplates}>
             <LayoutTemplate className="size-4 text-zinc-500 dark:text-zinc-400" /> Templates
           </DM.Item>
@@ -38,6 +44,11 @@ export function MobileMenu({
           <DM.Item className={itemClass} asChild>
             <a href={`${import.meta.env.BASE_URL}about/`} target="_blank" rel="noopener noreferrer" aria-label="About Pele Studio and guides (opens in a new tab)">
               <BookOpen className="size-4 text-zinc-500 dark:text-zinc-400" /> About &amp; guides
+            </a>
+          </DM.Item>
+          <DM.Item className={itemClass} asChild>
+            <a href={`${import.meta.env.BASE_URL}privacy/`} target="_blank" rel="noopener noreferrer" aria-label="Privacy (opens in a new tab)">
+              <ShieldCheck className="size-4 text-zinc-500 dark:text-zinc-400" /> Privacy
             </a>
           </DM.Item>
           <DM.Item className={itemClass} asChild>

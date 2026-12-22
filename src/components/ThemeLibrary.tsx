@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react'
-import { Download, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Check, Download, Link, Trash2 } from 'lucide-react'
 import { downloadBlob, slugify } from '../lib/export'
+import { shareUrl, themeHash } from '../lib/share'
 import { parseTheme, readThemes, writeThemes } from '../themes/library'
 import type { Theme } from '../themes/types'
 import { Button, SectionLabel } from './ui'
@@ -12,6 +13,29 @@ export function ThemeLibrary({ theme, onChange }: { theme: Theme; onChange: (the
   const [name, setName] = useState('')
   const [message, setMessage] = useState('')
   const input = useRef<HTMLInputElement>(null)
+
+  // Built ahead of the click: browsers only allow copying right after one.
+  const [links, setLinks] = useState<Record<string, string>>({})
+  const [copiedId, setCopiedId] = useState('')
+  useEffect(() => {
+    let cancelled = false
+    Promise.all(items.map(async item => [item.id, shareUrl(await themeHash(item))]))
+      .then(entries => !cancelled && setLinks(Object.fromEntries(entries)), () => {})
+    return () => { cancelled = true }
+  }, [items])
+
+  async function copyLink(item: Theme) {
+    const link = links[item.id]
+    if (!link) return setMessage('Share links need a newer browser. Export the theme as JSON instead.')
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopiedId(item.id)
+      setTimeout(() => setCopiedId(''), 1600)
+      setMessage('Link to “' + item.name + '” copied')
+    } catch {
+      window.prompt('Copy this link to share “' + item.name + '”:', link)
+    }
+  }
 
   function update(item: Theme, remove = false) {
     try {
@@ -65,6 +89,7 @@ export function ThemeLibrary({ theme, onChange }: { theme: Theme; onChange: (the
             </span>
             <span className="truncate">{item.name}</span>
           </button>
+          <Button variant="ghost" size="icon" aria-label={'Copy link to ' + item.name} title="Copy link" onClick={() => void copyLink(item)}>{copiedId === item.id ? <Check className="size-4 text-emerald-600 dark:text-emerald-400" /> : <Link className="size-4" />}</Button>
           <Button variant="ghost" size="icon" aria-label={'Export ' + item.name + ' as JSON'} title="Export JSON" onClick={() => downloadBlob(new Blob([JSON.stringify(item, null, 2)], { type: 'application/json' }), slugify(item.name) + '.json')}><Download className="size-4" /></Button>
           <Button variant="ghost" size="icon" aria-label={'Delete ' + item.name} onClick={() => update(item, true)}><Trash2 className="size-4" /></Button>
         </div>

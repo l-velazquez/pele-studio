@@ -1,6 +1,6 @@
 # Running Pele Studio
 
-Pele Studio is a static web app. After it's built, it's only HTML, JavaScript, CSS, and font files. Diagrams render in the browser and autosave to the browser's IndexedDB. Nothing is sent to a server, and the app makes no outside network requests, so you can run it offline or on a private network.
+Pele Studio is a static web app. After it's built, it's only HTML, JavaScript, CSS, and font files. Diagrams render in the browser and autosave to the browser's IndexedDB. Nothing is sent to a server, and the app itself makes no outside network requests, so you can run it offline or on a private network.
 
 You can run it in three ways:
 
