@@ -21,7 +21,7 @@ describe('public search metadata', () => {
       expect(doc.querySelectorAll('link[rel="canonical"]')).toHaveLength(1)
       expect(doc.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(origin + page.path)
       expect(doc.querySelector('meta[property="og:url"]')?.getAttribute('content')).toBe(origin + page.path)
-      expect(doc.querySelector('meta[property="og:image"]')?.getAttribute('content')).toBe(origin + '/social-preview.png')
+      expect(doc.querySelector('meta[property="og:image"]')?.getAttribute('content')).toBe(origin + '/social-preview-v2.png')
       expect(doc.querySelector('meta[name="twitter:card"]')?.getAttribute('content')).toBe('summary_large_image')
       expect(doc.querySelector('meta[name="robots"]')?.getAttribute('content') ?? '').not.toContain('noindex')
       if (page.hasStaticContent) {
@@ -66,6 +66,6 @@ describe('crawler discovery', () => {
     expect(robots).toContain('Allow: /')
     expect(robots).not.toMatch(/Disallow:\s*\//i)
     expect(robots).toContain(`Sitemap: ${origin}/sitemap.xml`)
-    expect(existsSync('public/social-preview.png')).toBe(true)
+    expect(existsSync('public/social-preview-v2.png')).toBe(true)
   })
 })
