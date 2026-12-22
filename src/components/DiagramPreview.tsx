@@ -135,6 +135,8 @@ export function DiagramPreview({
   useEffect(() => {
     if (compact) return
     const onKey = (e: KeyboardEvent) => {
+      // Behind a shared diagram, or on a hidden mobile tab.
+      if (viewport.current?.closest('[inert]')) return
       const target = e.target as HTMLElement
       if (target.closest('.cm-editor, input, textarea, [role=dialog]')) return
       if (e.code === 'Digit1' && e.shiftKey) fit()

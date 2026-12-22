@@ -2,8 +2,7 @@ import { flushSync } from 'react-dom'
 import { errorHint } from './lib/pele'
 import { pieSlices } from './lib/pie'
 import { cn } from './lib/cn'
-import { AlertTriangle, BookOpen, ChartColumn, Code2, Download, Eye, EyeOff, FileUp, LayoutTemplate, Palette } from 'lucide-react'
-import { forgetTextWidths } from 'pele'
+import { AlertTriangle, BookOpen, ChartColumn, Code2, Download, Eye, EyeOff, FileUp, LayoutTemplate, Link, Palette } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChartBuilder } from './components/ChartBuilder'
 import { readChart } from './lib/chart'
@@ -12,18 +11,22 @@ import { DiagramPreview, type PreviewDiagram } from './components/DiagramPreview
 import { ExportDialog } from './components/ExportDialog'
 import { MobileMenu } from './components/MobileMenu'
 import { PeekSplit } from './components/PeekSplit'
+import { SetAsideBar } from './components/SetAsideBar'
+import { SharedView, type ShareState } from './components/SharedView'
+import { ShareDialog } from './components/ShareDialog'
 import { TemplateGallery } from './components/TemplateGallery'
 import { ThemePanel } from './components/ThemePanel'
 import { AppearanceMenu, Button, Tip, TooltipProvider } from './components/ui'
 import { useAppearance } from './lib/appearance'
 import { backgroundColor, type ExportOptions } from './lib/export'
 import { useCodePeek, useFitsOnePanel, useIsMobile } from './lib/media'
-import { renderDiagram, renderKeepingSize } from './lib/pele'
-import { extractMermaid, loadDoc, saveDoc } from './lib/storage'
+import { isShareHash, readShareHash, type Shared } from './lib/share'
+import { extractMermaid, loadDoc, loadSetAside, sameDiagram, saveDoc, updateSetAside, type StudioDoc } from './lib/storage'
+import { useDiagram } from './lib/use-diagram'
 import { DEFAULT_SOURCE } from './templates'
-import { ensureFontLoaded, getFont, MONO_STACK } from './themes/fonts'
+import { addTheme } from './themes/library'
 import { DEFAULT_THEME } from './themes/presets'
-import { DEFAULT_FONT_SIZE, themeToConfig, themeToVars, type Theme } from './themes/types'
+import { DEFAULT_FONT_SIZE, type Theme } from './themes/types'
 import logoUrl from '../assets/icon.svg'
 import logoDarkUrl from '../assets/icon-dark.svg'
 
@@ -58,9 +61,15 @@ export default function App() {
   const [source, setSource] = useState(DEFAULT_SOURCE)
   const [theme, setTheme] = useState<Theme>(DEFAULT_THEME)
   const [exportOptions, setExportOptions] = useState<ExportOptions>(DEFAULT_EXPORT)
-  const [fontVersion, setFontVersion] = useState(0)
   const [fitKey, setFitKey] = useState(0)
   const [exportOpen, setExportOpen] = useState(false)
+  const [shareOpen, setShareOpen] = useState(false)
+  /** What a share link in the address bar contains; covers the editor while set. */
+  const [shareState, setShareState] = useState<ShareState | null>(() => (isShareHash(window.location.hash) ? { status: 'loading' } : null))
+  const covered = shareState !== null
+  const [setAside, setSetAside] = useState<StudioDoc[]>([])
+  /** Remounts the design panel after a theme is saved from outside it. */
+  const [themesVersion, setThemesVersion] = useState(0)
   const [templatesOpen, setTemplatesOpen] = useState(false)
   const [showCode, setShowCode] = useState(true)
   const [showDesign, setShowDesign] = useState(() => window.innerWidth >= 1100)
@@ -91,20 +100,26 @@ export default function App() {
   /** Source text whose first successful render should re-fit the preview. */
   const pendingFit = useRef<string | null>(null)
 
+  const openDoc = (doc: StudioDoc) => {
+    setPreviousDiagram(null)
+    setDocumentVersion((v) => v + 1)
+    setMobileTab('preview')
+    pendingFit.current = doc.source
+    setTitle(doc.title)
+    setSource(doc.source)
+    setBuilder(!!readChart(doc.source))
+    // Docs saved before font size existed lack these fields.
+    setTheme({ ...doc.theme, fontSize: doc.theme.fontSize ?? DEFAULT_FONT_SIZE, keepSize: doc.theme.keepSize ?? true })
+    setExportOptions({ ...DEFAULT_EXPORT, ...doc.exportOptions })
+  }
+
   // Restore the last session.
   useEffect(() => {
     loadDoc().then((doc) => {
-      if (doc) {
-        pendingFit.current = doc.source
-        setTitle(doc.title)
-        setSource(doc.source)
-        setBuilder(!!readChart(doc.source))
-        // Docs saved before font size existed lack these fields.
-        setTheme({ ...doc.theme, fontSize: doc.theme.fontSize ?? DEFAULT_FONT_SIZE, keepSize: doc.theme.keepSize ?? true })
-        setExportOptions({ ...DEFAULT_EXPORT, ...doc.exportOptions })
-      }
+      if (doc) openDoc(doc)
       setLoaded(true)
     })
+    loadSetAside().then(setSetAside)
   }, [])
 
   // Memoized so the debounce only restarts on real edits; a fresh object every render kept it firing forever.
@@ -116,34 +131,87 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedDoc, loaded])
 
-  const font = getFont(theme.font)
-
-  // Text is measured on a canvas, so the font must be loaded before layout.
+  // Open share links, including one pasted into the address bar while the editor is already open.
   useEffect(() => {
-    let cancelled = false
-    ensureFontLoaded(font).finally(() => {
-      if (cancelled) return
-      forgetTextWidths()
-      setFontVersion((v) => v + 1)
-    })
-    return () => {
-      cancelled = true
+    const open = async () => {
+      const { hash } = window.location
+      if (!isShareHash(hash)) return setShareState(null)
+      setExportOpen(false)
+      setShareOpen(false)
+      setTemplatesOpen(false)
+      setShareState({ status: 'loading' })
+      const next: ShareState | null = await readShareHash(hash).then(
+        (shared) => shared && { status: 'ready', shared },
+        (e: Error) => ({ status: 'error', message: e.message }),
+      )
+      if (window.location.hash === hash) setShareState(next)
     }
-  }, [font])
+    void open()
+    window.addEventListener('hashchange', open)
+    return () => window.removeEventListener('hashchange', open)
+  }, [])
+
+  /**
+   * A link usually opens in a new tab while the editor is open in another, so by the time it is
+   * closed the saved diagram can be newer than the one this tab loaded.
+   */
+  const openedOnLink = useRef(covered)
+  const currentDoc = async (): Promise<StudioDoc> => (openedOnLink.current ? await loadDoc() : null) ?? { version: 1, ...doc }
+
+  const uncover = () => {
+    openedOnLink.current = false
+    window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    setShareState(null)
+  }
+
+  const closeShared = async () => {
+    if (openedOnLink.current) openDoc(await currentDoc())
+    uncover()
+  }
+
+  const changeSetAside = async (change: (docs: StudioDoc[]) => StudioDoc[]) => {
+    try {
+      setSetAside(await updateSetAside(change))
+    } catch {
+      // Storage is unavailable (e.g. private browsing): keep them for as long as this tab is open.
+      setSetAside(change)
+    }
+  }
+
+  const acceptShared = async (shared: Shared) => {
+    const current = await currentDoc()
+    if (shared.kind === 'theme') {
+      let theme: Theme
+      try {
+        theme = addTheme(shared.theme)
+      } catch {
+        throw new Error('Cannot save this theme. Check browser storage permissions and available space.')
+      }
+      setThemesVersion((v) => v + 1)
+      openDoc({ ...current, theme })
+    } else {
+      const next: StudioDoc = { ...current, title: shared.title, source: shared.source, theme: shared.theme ?? current.theme }
+      const untouched = current.source === DEFAULT_SOURCE && JSON.stringify(current.theme) === JSON.stringify(DEFAULT_THEME)
+      if (current.source.trim() && !untouched && !sameDiagram(current, next)) {
+        await changeSetAside((docs) => [current, ...docs.filter((d) => !sameDiagram(d, current))])
+      }
+      openDoc(next)
+    }
+    uncover()
+  }
+
+  /** Swaps the open diagram with one set aside, so neither is lost. */
+  const switchTo = async (target: StudioDoc) => {
+    const current: StudioDoc = { version: 1, ...doc }
+    await changeSetAside((docs) => {
+      const rest = docs.filter((d) => !sameDiagram(d, target) && !sameDiagram(d, current))
+      return current.source.trim() ? [...rest, current] : rest
+    })
+    openDoc(target)
+  }
 
   const renderSource = useDebounced(source, 80)
-  const series = theme.series
-  const config = useMemo(() => themeToConfig({ series }), [series])
-  const outcome = useMemo(
-    () => {
-      if (fontVersion === 0) return null
-      const render = theme.keepSize ? renderKeepingSize : renderDiagram
-      return render(renderSource, { fontFamily: font.stack, fontFamilyMono: MONO_STACK, fontSize: theme.fontSize, config })
-    },
-    // fontVersion invalidates cached measurements after a font finishes loading.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [renderSource, font.stack, theme.fontSize, theme.keepSize, config, fontVersion],
-  )
+  const { font, config, outcome, vars } = useDiagram(renderSource, theme)
 
   const lastGood = useRef<PreviewDiagram | null>(null)
   if (outcome?.ok) lastGood.current = { svg: outcome.result.svg, width: outcome.result.width, height: outcome.result.height }
@@ -170,7 +238,6 @@ export default function App() {
     }
   }, [outcome, renderSource])
 
-  const vars = useMemo(() => themeToVars(theme, font.stack, MONO_STACK), [theme, font.stack])
   const slices = useMemo(() => pieSlices(diagram?.svg ?? ''), [diagram?.svg])
   const background = backgroundColor(theme, exportOptions)
 
@@ -189,6 +256,7 @@ export default function App() {
   }
 
   useEffect(() => {
+    if (covered) return
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey)) return
       if (e.key === 'e' || (e.key === 's' && !e.shiftKey)) {
@@ -201,12 +269,13 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [covered])
 
   return (
     <TooltipProvider>
       <div
         className="flex h-full flex-col"
+        inert={covered}
         onDragOver={(e) => {
           if (e.dataTransfer.types.includes('Files')) {
             e.preventDefault()
@@ -245,6 +314,7 @@ export default function App() {
                 onAppearanceChange={setAppearance}
                 onTemplates={() => setTemplatesOpen(true)}
                 onImport={() => fileInput.current?.click()}
+                onShare={source.trim() ? () => setShareOpen(true) : undefined}
                 repoUrl={REPO_URL}
               />
             </>
@@ -288,11 +358,16 @@ export default function App() {
               </Tip>
               <div className="h-5 w-px bg-zinc-200 dark:bg-zinc-700" />
               <Button onClick={() => setTemplatesOpen(true)}>
-                <LayoutTemplate className="size-4" /> Templates
+                <LayoutTemplate className="size-4" /> <span className="max-lg:sr-only">Templates</span>
               </Button>
               <Tip label="Open .mmd or .md (⌘O)">
                 <Button onClick={() => fileInput.current?.click()}>
-                  <FileUp className="size-4" /> Import
+                  <FileUp className="size-4" /> <span className="max-lg:sr-only">Import</span>
+                </Button>
+              </Tip>
+              <Tip label="Copy a link to this diagram">
+                <Button onClick={() => setShareOpen(true)} disabled={!source.trim()}>
+                  <Link className="size-4" /> Share
                 </Button>
               </Tip>
               <Tip label="Export (⌘E)">
@@ -314,6 +389,8 @@ export default function App() {
             }}
           />
         </header>
+
+        <SetAsideBar docs={setAside} onSwitch={switchTo} onDelete={(target) => changeSetAside((docs) => docs.filter((d) => !sameDiagram(d, target)))} />
 
         <main className="relative flex min-h-0 flex-1">
           {(isMobile || showCode) && (
@@ -420,7 +497,7 @@ export default function App() {
             >
               <div className={cn(isMobile && 'mx-auto max-w-lg')}>
                 <h2 className="flex h-13 items-center gap-2 border-b border-zinc-200 px-5 text-sm font-semibold dark:border-zinc-800"><Palette className="size-4 text-violet-500" />Design</h2>
-                <ThemePanel slices={slices} theme={theme} onChange={setTheme} />
+                <ThemePanel key={themesVersion} slices={slices} theme={theme} onChange={setTheme} />
               </div>
             </aside>
           )}
@@ -464,6 +541,7 @@ export default function App() {
           options={exportOptions}
           onOptionsChange={setExportOptions}
         />
+        <ShareDialog open={shareOpen} onOpenChange={setShareOpen} title={title} source={source} theme={theme} />
         <TemplateGallery
           open={templatesOpen}
           onOpenChange={setTemplatesOpen}
@@ -477,6 +555,10 @@ export default function App() {
           }}
         />
       </div>
+      {shareState && (
+        // Keyed by content so image permission given to one link never carries over to the next.
+        <SharedView key={shareState.status === 'ready' ? JSON.stringify(shareState.shared) : 'pending'} state={shareState} source={source} theme={theme} onAccept={acceptShared} onClose={closeShared} />
+      )}
     </TooltipProvider>
   )
 }

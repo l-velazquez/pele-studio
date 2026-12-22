@@ -1,4 +1,4 @@
-import { get, set } from 'idb-keyval'
+import { get, set, update } from 'idb-keyval'
 import type { ExportOptions } from './export'
 import type { Theme } from '../themes/types'
 
@@ -29,6 +29,27 @@ export async function saveDoc(doc: StudioDoc): Promise<void> {
     // Private browsing or quota errors: autosave is best effort.
   }
 }
+
+const SET_ASIDE_KEY = 'pele-studio:set-aside'
+
+/** Diagrams that were open when someone chose to edit a shared one, newest first. */
+export async function loadSetAside(): Promise<StudioDoc[]> {
+  try {
+    return (await get<StudioDoc[]>(SET_ASIDE_KEY)) ?? []
+  } catch {
+    return []
+  }
+}
+
+/** Applies a change to the stored list, which other tabs may also have changed. Rejects if it can't be saved. */
+export async function updateSetAside(change: (docs: StudioDoc[]) => StudioDoc[]): Promise<StudioDoc[]> {
+  let next: StudioDoc[] = []
+  await update<StudioDoc[]>(SET_ASIDE_KEY, (docs) => (next = change(docs ?? [])))
+  return next
+}
+
+export const sameDiagram = (a: StudioDoc, b: StudioDoc) =>
+  a.source === b.source && a.title === b.title && JSON.stringify(a.theme) === JSON.stringify(b.theme)
 
 /** Accepts plain Mermaid or Markdown containing a ```mermaid fence. */
 export function extractMermaid(text: string): string {

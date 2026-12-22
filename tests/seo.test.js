@@ -8,6 +8,7 @@ const pages = [
   { path: '/', file: 'index.html', hasStaticContent: false },
   { path: '/about/', file: 'public/about/index.html', hasStaticContent: true },
   { path: '/guides/mermaid-to-png/', file: 'public/guides/mermaid-to-png/index.html', hasStaticContent: true },
+  { path: '/privacy/', file: 'public/privacy/index.html', hasStaticContent: true },
 ]
 const html = (file) => new JSDOM(readFileSync(resolve(file), 'utf8')).window.document
 
@@ -41,12 +42,13 @@ describe('public search metadata', () => {
   it('uses actual local files for static-page links and assets', () => {
     for (const page of pages.filter((page) => page.hasStaticContent)) {
       const doc = html(page.file)
-      for (const el of doc.querySelectorAll('a[href], img[src], link[href]')) {
-        const url = el.getAttribute('href') ?? el.getAttribute('src') ?? ''
-        if (!url.startsWith('/') || url === '/') continue
-        const pathname = new URL(url, origin).pathname
-        const file = pathname.endsWith('/') ? `${pathname}index.html` : pathname
-        expect(existsSync(resolve(`public${file}`)), `${page.path} links to missing ${url}`).toBe(true)
+      for (const el of doc.querySelectorAll('a[href], img[src], link[href], video[src], video[poster]')) {
+        for (const url of ['href', 'src', 'poster'].map((name) => el.getAttribute(name) ?? '')) {
+          if (!url.startsWith('/') || url === '/') continue
+          const pathname = new URL(url, origin).pathname
+          const file = pathname.endsWith('/') ? `${pathname}index.html` : pathname
+          expect(existsSync(resolve(`public${file}`)), `${page.path} links to missing ${url}`).toBe(true)
+        }
       }
     }
   })

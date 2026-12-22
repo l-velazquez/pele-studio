@@ -85,10 +85,25 @@
         </section>
       </div>
 
+      <section class="share-feature" aria-labelledby="share-title">
+        <div class="text-section">
+          <h2 id="share-title">Share a diagram as a link</h2>
+          <p>Select <strong>Share</strong> to copy a link that contains the whole diagram and, if you like, its theme. Nothing is uploaded. Whoever opens it sees a preview first and can choose to edit their own copy; their current work is kept.</p>
+          <p>A link is a snapshot. It does not follow later edits, and it cannot be taken back once sent. Saved themes have their own link button in the design panel.</p>
+        </div>
+        <figure class="film">
+          <video controls playsinline preload="none" width="1920" height="1080" poster="/about/share-links.jpg" src="/about/share-links.mp4" aria-label="How share links work in Pele Studio">
+            <a href="/about/share-links.mp4">Download the video</a>
+          </video>
+          <figcaption>How share links work, in 78 seconds. Music only, no narration.</figcaption>
+        </figure>
+      </section>
+
       <section class="card note" aria-labelledby="autosave-title">
         <p class="eyebrow">Your working session</p>
         <h2 id="autosave-title">Local autosave, not cloud storage</h2>
         <p>Pele Studio stores your current diagram source, title, theme, and export settings in this browser using IndexedDB. The editor can restore that session when you return in the same browser profile. It does not synchronize your diagrams across devices or provide a cloud document library.</p>
+        <p>Diagrams are plain Mermaid text and themes are JSON, so other tools can read them too. The <a href="https://github.com/l-velazquez/pele-studio/blob/main/docs/formats.md">theme and share link formats</a> are documented, and the <a href="/privacy/">privacy page</a> explains what stays on your device.</p>
         <p>Autosave is best effort: private browsing, storage limits, or clearing site data can prevent saving or remove saved work. Keep a separate copy of important Mermaid source in a text file. PNG and SVG exports are images, not backups of your editable source.</p>
       </section>
 
@@ -105,6 +120,7 @@
         <nav aria-label="Footer navigation">
           <a href="/">Editor</a>
           <a href="/guides/mermaid-to-png/">Mermaid export guide</a>
+          <a href="/privacy/">Privacy</a>
         </nav>
       </div>
     </footer>
